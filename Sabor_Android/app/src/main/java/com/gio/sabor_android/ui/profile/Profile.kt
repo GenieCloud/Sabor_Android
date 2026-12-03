@@ -1,6 +1,8 @@
 package com.gio.sabor_android.ui.profile
 
+import android.util.Base64
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -14,21 +16,42 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.gio.sabor_android.data.repository.AuthRepository
+import com.gio.sabor_android.data.repository.UserProfile
+import com.gio.sabor_android.data.repository.UserRepository
+import kotlinx.coroutines.flow.flowOf
 
 @Composable
 fun ProfileScreen(
-    onNavigateToSettings: () -> Unit = {}
+    onNavigateToSettings: () -> Unit = {},
+    onNavigateToEditProfile: (UserProfile) -> Unit = {}
 ) {
-    val authRepository = AuthRepository()
+    val authRepository = remember { AuthRepository() }
+    val userRepository = remember { UserRepository() }
+
     val currentUser = authRepository.getCurrentUser()
+    val uid = currentUser?.uid
     val email = currentUser?.email ?: "gio@sabor.com"
     val username = "@" + email.substringBefore("@")
 
-    var selectedTabIndex by remember { mutableStateOf(0) }
+    // Observe real-time updates from Firestore
+    val userProfile by remember(uid) {
+        if (uid != null) {
+            userRepository.observeUserProfile(uid)
+        } else {
+            flowOf(UserProfile())
+        }
+    }.collectAsState(initial = UserProfile())
+
+    // Decode Base64 data URI into ByteArray for Coil 2.6.0 compatibility
+    val avatarModel: Any? = remember(userProfile.avatarUrl) {
+        parseAvatarModel(userProfile.avatarUrl)
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -71,22 +94,36 @@ fun ProfileScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    // Avatar with plus badge
-                    Box {
-                        Box(
-                            modifier = Modifier
-                                .size(75.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF27AE60)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = username.take(2).uppercase().replace("@", ""),
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 28.sp
+                    // Avatar with plus badge (tapping also opens Edit Profile)
+                    Box(
+                        modifier = Modifier.clickable { onNavigateToEditProfile(userProfile) }
+                    ) {
+                        if (avatarModel != null) {
+                            AsyncImage(
+                                model = avatarModel,
+                                contentDescription = "Profile Avatar",
+                                modifier = Modifier
+                                    .size(75.dp)
+                                    .clip(CircleShape),
+                                contentScale = ContentScale.Crop
                             )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(75.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF27AE60)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = username.replace("@", "").take(2).uppercase(),
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 28.sp
+                                )
+                            }
                         }
+
                         Box(
                             modifier = Modifier
                                 .size(24.dp)
@@ -97,7 +134,7 @@ fun ProfileScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Add,
-                                contentDescription = "Add",
+                                contentDescription = "Edit Avatar",
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -116,17 +153,17 @@ fun ProfileScreen(
                 }
             }
 
-            // Bio Section
+            // Bio Section (Bound to real-time Firestore state)
             item {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "Gio Sabor",
+                        text = userProfile.displayName,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Welcome to my profile! Lets get cooking! 🍳\nHome Chef 👨‍🍳\nFoodie 🌮",
+                        text = userProfile.bio,
                         fontSize = 13.sp,
                         color = Color.DarkGray
                     )
@@ -140,15 +177,15 @@ fun ProfileScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = { /* TODO */ },
+                        onClick = { onNavigateToEditProfile(userProfile) },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27AE60))
                     ) {
-                        Text(text = "Edit Profile", fontSize = 13.sp, fontWeight = FontWeight.Medium ?: FontWeight.Bold)
+                        Text(text = "Edit Profile", fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                     Button(
-                        onClick = { /* TODO */ },
+                        onClick = { /* TODO: Share Intent */ },
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF27AE60))
@@ -186,5 +223,19 @@ fun ProfileStatItem(count: String, label: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text = count, fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Text(text = label, fontSize = 12.sp, color = Color.Gray)
+    }
+}
+
+fun parseAvatarModel(avatarUrl: String?): Any? {
+    if (avatarUrl.isNullOrBlank()) return null
+    return if (avatarUrl.startsWith("data:image")) {
+        try {
+            val base64Part = avatarUrl.substringAfter("base64,")
+            Base64.decode(base64Part, Base64.DEFAULT)
+        } catch (e: Exception) {
+            null
+        }
+    } else {
+        avatarUrl
     }
 }

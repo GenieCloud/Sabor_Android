@@ -1,7 +1,5 @@
 package com.gio.sabor_android.ui.navigation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Explore
@@ -17,21 +15,24 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.gio.sabor_android.data.repository.AuthRepository
+import com.gio.sabor_android.data.repository.UserProfile
 import com.gio.sabor_android.ui.auth.LoginScreen
 import com.gio.sabor_android.ui.auth.RegisterScreen
 import com.gio.sabor_android.ui.explore.ExploreScreen
 import com.gio.sabor_android.ui.favorites.FavoritesScreen
 import com.gio.sabor_android.ui.home.HomeScreen
 import com.gio.sabor_android.ui.post.CreatePostScreen
+import com.gio.sabor_android.ui.profile.EditProfileScreen
+import com.gio.sabor_android.ui.profile.EditProfileViewModel
 import com.gio.sabor_android.ui.profile.ProfileScreen
 import com.gio.sabor_android.ui.profile.SettingsScreen
 import com.gio.sabor_android.ui.theme.AvocadoGreen
@@ -53,6 +54,7 @@ sealed class Screen(
     object Profile : Screen("profile", "Profile", Icons.Default.Person)
     object Settings : Screen("settings")
     object CreatePost : Screen("create_post")
+    object EditProfile : Screen("edit_profile")
 }
 
 @Composable
@@ -65,6 +67,9 @@ fun NavGraph(
     } else {
         Screen.Login.route
     }
+
+    // Shared ViewModel scoped to NavGraph so ProfileScreen can seed initial data safely
+    val editProfileViewModel: EditProfileViewModel = viewModel()
 
     NavHost(
         navController = navController,
@@ -110,11 +115,19 @@ fun NavGraph(
                 },
                 onCreatePostClick = {
                     navController.navigate(Screen.CreatePost.route)
+                },
+                onEditProfileClick = { currentProfile ->
+                    editProfileViewModel.loadInitialData(
+                        displayName = currentProfile.displayName,
+                        bio = currentProfile.bio,
+                        avatarUrl = currentProfile.avatarUrl
+                    )
+                    navController.navigate(Screen.EditProfile.route)
                 }
             )
         }
 
-        // Create Post Screen Route (Handled at the root level so it covers the entire screen!)
+        // Create Post Screen Route (Full-screen above bottom bar)
         composable(Screen.CreatePost.route) {
             CreatePostScreen(
                 onNavigateBack = { navController.popBackStack() },
@@ -123,13 +136,22 @@ fun NavGraph(
                 }
             )
         }
+
+        // Edit Profile Screen Route (Full-screen above bottom bar)
+        composable(Screen.EditProfile.route) {
+            EditProfileScreen(
+                viewModel = editProfileViewModel,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
     }
 }
 
 @Composable
 fun MainDashboardScreen(
     onLogout: () -> Unit = {},
-    onCreatePostClick: () -> Unit = {}
+    onCreatePostClick: () -> Unit = {},
+    onEditProfileClick: (UserProfile) -> Unit = {}
 ) {
     val bottomNavController = rememberNavController()
 
@@ -202,7 +224,8 @@ fun MainDashboardScreen(
                 ProfileScreen(
                     onNavigateToSettings = {
                         bottomNavController.navigate(Screen.Settings.route)
-                    }
+                    },
+                    onNavigateToEditProfile = onEditProfileClick
                 )
             }
             // Settings Screen
