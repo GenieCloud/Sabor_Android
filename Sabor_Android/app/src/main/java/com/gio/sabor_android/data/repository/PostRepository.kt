@@ -18,16 +18,30 @@ class PostRepository(private val context: Context) {
             val currentUser = auth.currentUser ?: throw Exception("User not authenticated")
             val postId = UUID.randomUUID().toString()
 
+            val userDoc = try {
+                firestore.collection("users").document(currentUser.uid).get().await()
+            } catch (_: Exception) {
+                null
+            }
+
+            val resolvedUsername = userDoc?.getString("username")?.takeIf { it.isNotBlank() }
+                ?: userDoc?.getString("userName")?.takeIf { it.isNotBlank() }
+                ?: userDoc?.getString("displayName")?.takeIf { it.isNotBlank() }
+                ?: currentUser.displayName?.takeIf { it.isNotBlank() }
+                ?: currentUser.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
+                ?: "SaborChef"
+
             // 1. Convert image Uri to Base64 String (Bypasses Firebase Storage entirely!)
             val inputStream = context.contentResolver.openInputStream(imageUri)
                 ?: throw Exception("Could not open image stream")
             val imageBytes = inputStream.readBytes()
             val base64Image = "data:image/jpeg;base64," + Base64.encodeToString(imageBytes, Base64.DEFAULT)
 
-            // 2. Construct PostModel storing the Base64 string in imageUrl
+            // 2. Construct PostModel storing authorUsername and Base64 imageUrl
             val post = PostModel(
                 id = postId,
                 userId = currentUser.uid,
+                authorUsername = resolvedUsername,
                 caption = caption,
                 imageUrl = base64Image,
                 timestamp = System.currentTimeMillis(),

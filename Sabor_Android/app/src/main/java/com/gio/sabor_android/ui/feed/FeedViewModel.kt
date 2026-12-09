@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.stateIn
 
 class FeedViewModel : ViewModel() {
     private val repository = FeedRepository()
-    private val currentUserId: String? = FirebaseAuth.getInstance().currentUser?.uid
+    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
 
     // Real-time stream of posts from Firestore (SCRUM-10)
     val posts: StateFlow<List<PostModel>> = repository.getFeedPosts()
@@ -23,14 +23,15 @@ class FeedViewModel : ViewModel() {
 
     // Trigger like toggle in Firestore (SCRUM-11)
     fun toggleLike(postId: String, isCurrentlyLiked: Boolean) {
-        if (currentUserId != null) {
-            repository.toggleLike(
-                postId = postId,
-                userId = currentUserId,
-                isCurrentlyLiked = isCurrentlyLiked,
-                onSuccess = { /* Successfully updated in Firestore */ },
-                onError = { /* Handle error if needed */ }
-            )
-        }
+        val activeUserId = auth.currentUser?.uid ?: return
+        if (postId.isBlank()) return
+
+        repository.toggleLike(
+            postId = postId,
+            userId = activeUserId,
+            isCurrentlyLiked = isCurrentlyLiked,
+            onSuccess = { /* Successfully updated in Firestore */ },
+            onError = { /* Handle error if needed */ }
+        )
     }
 }

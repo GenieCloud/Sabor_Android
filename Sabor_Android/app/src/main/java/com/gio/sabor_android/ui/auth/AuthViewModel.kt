@@ -15,11 +15,15 @@ class AuthViewModel : ViewModel() {
     var errorMessage by mutableStateOf<String?>(null)
         private set
 
+    var resetMessage by mutableStateOf<String?>(null)
+        private set
+
     fun login(email: String, pass: String, onSuccess: () -> Unit) {
         isLoading = true
         errorMessage = null
+        resetMessage = null
         repository.signInWithEmail(
-            email = email,
+            email = email.trim(),
             pass = pass,
             onSuccess = {
                 isLoading = false
@@ -35,8 +39,9 @@ class AuthViewModel : ViewModel() {
     fun register(email: String, pass: String, onSuccess: () -> Unit) {
         isLoading = true
         errorMessage = null
+        resetMessage = null
         repository.signUpWithEmail(
-            email = email,
+            email = email.trim(),
             pass = pass,
             onSuccess = {
                 isLoading = false
@@ -47,5 +52,33 @@ class AuthViewModel : ViewModel() {
                 errorMessage = error
             }
         )
+    }
+
+    fun sendPasswordReset(email: String) {
+        val trimmedEmail = email.trim()
+        if (trimmedEmail.isBlank()) {
+            errorMessage = "Please enter your email address first."
+            return
+        }
+
+        isLoading = true
+        errorMessage = null
+        resetMessage = null
+        repository.sendPasswordResetEmail(
+            email = trimmedEmail,
+            onSuccess = {
+                isLoading = false
+                resetMessage = "Password reset link sent to $trimmedEmail. Check your inbox (and spam folder)."
+            },
+            onError = { error ->
+                isLoading = false
+                errorMessage = error
+            }
+        )
+    }
+
+    fun clearAuthMessages() {
+        errorMessage = null
+        resetMessage = null
     }
 }

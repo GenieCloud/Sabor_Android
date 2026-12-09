@@ -29,7 +29,7 @@ import com.gio.sabor_android.ui.auth.LoginScreen
 import com.gio.sabor_android.ui.auth.RegisterScreen
 import com.gio.sabor_android.ui.explore.ExploreScreen
 import com.gio.sabor_android.ui.favorites.FavoritesScreen
-import com.gio.sabor_android.ui.home.HomeScreen
+import com.gio.sabor_android.ui.feed.FeedScreen
 import com.gio.sabor_android.ui.post.CreatePostScreen
 import com.gio.sabor_android.ui.profile.EditProfileScreen
 import com.gio.sabor_android.ui.profile.EditProfileViewModel
@@ -207,8 +207,8 @@ fun MainDashboardScreen(
         ) {
             // Home Tab
             composable(Screen.Home.route) {
-                HomeScreen(
-                    onCreatePostClicked = onCreatePostClick
+                FeedScreen(
+                    onCreatePostClick = onCreatePostClick
                 )
             }
             // Explore Tab

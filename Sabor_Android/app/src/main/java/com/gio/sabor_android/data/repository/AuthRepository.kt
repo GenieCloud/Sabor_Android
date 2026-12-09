@@ -38,6 +38,18 @@ class AuthRepository {
             }
     }
 
+    fun sendPasswordResetEmail(
+        email: String,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        auth.sendPasswordResetEmail(email.trim())
+            .addOnSuccessListener { onSuccess() }
+            .addOnFailureListener { exception ->
+                onError(exception.localizedMessage ?: "Failed to send reset email. Please try again.")
+            }
+    }
+
     fun signOut() {
         auth.signOut()
     }
